@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JARVIS — Voice AI Assistant</title>
+    <meta name="description" content="A voice-first AI assistant powered by Claude — speak to search the web, take notes, check the weather, and more." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      /* ── Reset ───────────────────────────────────────────────────────── */
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      :root {
+        --bg:           #05050d;
+        --surface:      rgba(255,255,255,0.04);
+        --border:       rgba(255,255,255,0.08);
+        --text-primary: #e8eaf0;
+        --text-muted:   rgba(255,255,255,0.38);
+        --accent:       #6c35de;
+        --radius:       16px;
+        --font-sans:    'Inter', system-ui, sans-serif;
+        --font-mono:    'JetBrains Mono', monospace;
+        --transition:   0.35s cubic-bezier(0.25, 1, 0.5, 1);
+      }
+
+      html, body {
+        width: 100%; height: 100%;
+        background: var(--bg);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* ── Layout ──────────────────────────────────────────────────────── */
+      #app {
+        display: grid;
+        grid-template-columns: 1fr 360px;
+        grid-template-rows: 100%;
+        width: 100vw; height: 100vh;
+      }
+
+      /* ── Orb area (left column) ───────────────────────────────────────── */
+      #orb-area {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      /* Subtle grid background */
+      #orb-area::before {
+        content: '';
+        position: absolute; inset: 0;
+        background-image:
+          linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
+        background-size: 50px 50px;
+        mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black, transparent);
+        pointer-events: none;
+      }
+
+      /* Ambient glow behind orb */
+      #orb-glow {
+        position: absolute;
+        width: 600px; height: 600px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(70,20,200,0.35) 0%, transparent 70%);
+        transition: background var(--transition);
+        pointer-events: none;
+      }
+
+      #orb-canvas {
+        position: relative;
+        width: 100%; height: 100%;
+        z-index: 1;
+      }
+
+      /* ── Status badge ─────────────────────────────────────────────────── */
+      #status-badge {
+        position: absolute;
+        top: 24px;
+        right: 28px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 18px;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        backdrop-filter: blur(20px);
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+        z-index: 10;
+        transition: var(--transition);
+      }
+
+      .dot {
+        width: 7px; height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        transition: background var(--transition), box-shadow var(--transition);
+      }
+      .dot--idle      { background: #555; }
+      .dot--listening { background: #00c8a0; box-shadow: 0 0 8px #00c8a0; animation: pulse 1.2s ease-in-out infinite; }
+      .dot--thinking  { background: #e88c00; box-shadow: 0 0 8px #e88c00; animation: spin 0.8s linear infinite; }
+      .dot--speaking  { background: #1472ff; box-shadow: 0 0 8px #1472ff; animation: pulse 0.6s ease-in-out infinite; }
+
+      @keyframes pulse {
+        0%,100% { opacity: 1; transform: scale(1); }
+        50%      { opacity: 0.5; transform: scale(1.5); }
+      }
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+      }
+
+      #controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        border-top: 1px solid var(--border);
+        background: rgba(255,255,255,0.015);
+        flex-shrink: 0;
+      }
+
+      #text-input {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 16px;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        outline: none;
+        transition: border-color var(--transition), background var(--transition);
+        backdrop-filter: blur(20px);
+      }
+      #text-input::placeholder { color: var(--text-muted); }
+      #text-input:focus {
+        border-color: rgba(255,255,255,0.25);
+        background: rgba(255,255,255,0.09);
+      }
+
+      .ctrl-btn {
+        width: 46px; height: 46px;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,0.06);
+        color: var(--text-primary);
+        font-size: 20px;
+        cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
+        backdrop-filter: blur(20px);
+        outline: none;
+        flex-shrink: 0;
+      }
+      .ctrl-btn:hover {
+        background: rgba(255,255,255,0.12);
+        transform: scale(1.07);
+      }
+      .ctrl-btn:active { transform: scale(0.94); }
+
+      /* Mic button active state */
+      #mic-btn.active {
+        background: rgba(0, 200, 160, 0.2);
+        border-color: #00c8a0;
+        box-shadow: 0 0 24px rgba(0, 200, 160, 0.35);
+      }
+
+      #send-btn { font-size: 18px; }
+
+      /* ── Tool banner ──────────────────────────────────────────────────── */
+      #tool-banner {
+        position: absolute;
+        top: 28px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-16px);
+        padding: 8px 18px;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        font-size: 12px;
+        color: var(--text-muted);
+        backdrop-filter: blur(20px);
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity 0.3s, transform 0.3s;
+        z-index: 10;
+        pointer-events: none;
+      }
+      #tool-banner.visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+      #tool-banner strong { color: var(--text-primary); }
+      #tool-banner em     { font-style: normal; color: rgba(255,255,255,0.55); }
+
+      /* ── Right panel ──────────────────────────────────────────────────── */
+      #panel {
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid var(--border);
+        background: rgba(255,255,255,0.015);
+        backdrop-filter: blur(8px);
+        overflow: hidden;
+      }
+
+      /* Panel header */
+      #panel-header {
+        padding: 20px 20px 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+      }
+
+      .panel-title {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+
+      .panel-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .icon-btn {
+        width: 28px; height: 28px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 13px;
+        cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: background var(--transition), color var(--transition);
+      }
+      .icon-btn:hover {
+        background: rgba(255,255,255,0.08);
+        color: var(--text-primary);
+      }
+
+      /* Connection dot */
+      .conn-dot {
+        width: 7px; height: 7px;
+        border-radius: 50%;
+        cursor: default;
+      }
+      .conn-dot--online  { background: #22d580; box-shadow: 0 0 6px #22d580; }
+      .conn-dot--offline { background: #f04a4a; animation: pulse 1.5s infinite; }
+
+      /* Transcript */
+      #transcript {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255,255,255,0.1) transparent;
+      }
+      #transcript::-webkit-scrollbar { width: 4px; }
+      #transcript::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+      /* Empty state */
+      #transcript:empty::after {
+        content: 'Say hello to JARVIS…';
+        color: var(--text-muted);
+        font-size: 13px;
+        text-align: center;
+        margin: auto;
+        font-style: italic;
+      }
+
+      /* Messages */
+      .message {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        opacity: 0;
+        transform: translateY(8px);
+        transition: opacity 0.25s, transform 0.25s;
+      }
+      .message.visible  { opacity: 1; transform: none; }
+
+      .message--user    { align-items: flex-end; }
+      .message--assistant { align-items: flex-start; }
+
+      .bubble {
+        max-width: 88%;
+        padding: 10px 14px;
+        border-radius: 14px;
+        font-size: 13.5px;
+        line-height: 1.55;
+      }
+
+      .message--user .bubble {
+        background: rgba(108, 53, 222, 0.35);
+        border: 1px solid rgba(108,53,222,0.4);
+        border-bottom-right-radius: 4px;
+      }
+      .message--assistant .bubble {
+        background: rgba(255,255,255,0.06);
+        border: 1px solid var(--border);
+        border-bottom-left-radius: 4px;
+      }
+
+      .msg-time {
+        font-size: 10px;
+        color: var(--text-muted);
+        padding: 0 4px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ── JARVIS brand header top-left ────────────────────────────────── */
+      #brand {
+        position: absolute;
+        top: 24px;
+        left: 28px;
+        z-index: 10;
+        user-select: none;
+      }
+      #brand h1 {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        background: linear-gradient(135deg, #a78bfa, #60a5fa);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      #brand p {
+        font-size: 10px;
+        color: var(--text-muted);
+        letter-spacing: 0.06em;
+        margin-top: 2px;
+      }
+
+        /* position removed since it sits below the text input inside the panel now? 
+           Actually, let's keep shortcut hint above or hide it. 
+           Wait, maybe just hide shortcut hint as it's a bit awkward here, or keep it under the controls.
+           Let's style it for the panel. */
+      #shortcut-hint {
+        padding-bottom: 12px;
+        text-align: center;
+        font-size: 10px;
+        color: var(--text-muted);
+        letter-spacing: 0.05em;
+      }
+      kbd {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        padding: 2px 6px;
+        background: rgba(255,255,255,0.08);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- ── Orb side ──────────────────────────────────────── -->
+      <div id="orb-area">
+        <!-- Grid + glow -->
+        <div id="orb-glow"></div>
+
+        <!-- Three.js canvas -->
+        <canvas id="orb-canvas"></canvas>
+
+        <!-- Brand -->
+        <div id="brand">
+          <h1>JARVIS</h1>
+          <p>Voice AI Assistant</p>
+        </div>
+
+        <!-- Tool use banner -->
+        <div id="tool-banner" aria-live="polite"></div>
+
+        <!-- Status badge -->
+        <div id="status-badge">
+          <span id="status-dot" class="dot dot--idle"></span>
+          <span id="status-label">JARVIS · Standby</span>
+        </div>
+
+      </div>
+
+      <!-- ── Transcript panel ──────────────────────────────── -->
+      <div id="panel">
+        <div id="panel-header">
+          <span class="panel-title">Conversation</span>
+          <div class="panel-actions">
+            <span id="conn-dot" class="conn-dot conn-dot--offline" title="Connecting…"></span>
+            <button id="clear-btn" class="icon-btn" title="Clear conversation">🗑</button>
+          </div>
+        </div>
+        <div id="transcript" role="log" aria-label="Conversation transcript" aria-live="polite"></div>
+
+        <!-- Controls -->
+        <div id="controls">
+          <button id="mic-btn"  class="ctrl-btn" title="Start listening (Space)" aria-label="Toggle microphone">🎤</button>
+          <input  id="text-input" type="text" placeholder="Or type a message…" autocomplete="off" spellcheck="false" />
+          <button id="send-btn" class="ctrl-btn" title="Send" aria-label="Send message">➤</button>
+        </div>
+        <!-- Keyboard shortcut hint -->
+        <p id="shortcut-hint"><kbd>Space</kbd> to talk &nbsp;·&nbsp; <kbd>Enter</kbd> to send</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
