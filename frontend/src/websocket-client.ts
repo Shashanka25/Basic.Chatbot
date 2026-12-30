@@ -96,12 +96,13 @@ export class WebSocketClient {
     }, this.reconnectDelay);
   }
 
-  send(payload: object): void {
+  /** Returns false when there is no connection and the message was not sent. */
+  send(payload: object): boolean {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(payload));
-    } else {
-      console.warn("[WS] Not connected — message dropped:", payload);
+      return true;
     }
+    return false;
   }
 
   isConnected(): boolean {

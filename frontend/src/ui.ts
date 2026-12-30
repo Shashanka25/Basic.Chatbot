@@ -64,7 +64,14 @@ export class UIManager {
   showToolUse(tool: string, query: string): void {
     const icon = TOOL_ICONS[tool] ?? "⚙️";
     const label = tool.replace(/_/g, " ");
-    this.toolBannerEl.innerHTML = `${icon} <strong>${label}</strong>${query ? `: <em>${query}</em>` : ""}`;
+    const name = document.createElement("strong");
+    name.textContent = label;
+    this.toolBannerEl.replaceChildren(`${icon} `, name);
+    if (query) {
+      const detail = document.createElement("em");
+      detail.textContent = query;
+      this.toolBannerEl.append(": ", detail);
+    }
     this.toolBannerEl.classList.add("visible");
 
     if (this.toolTimer) clearTimeout(this.toolTimer);

@@ -1,11 +1,10 @@
-from duckduckgo_search import DDGS
+from ddgs import DDGS
 
 
 def web_search(query: str) -> str:
     """Search the web using DuckDuckGo and return formatted results."""
     try:
-        with DDGS() as ddgs:
-            results = list(ddgs.text(query, max_results=5))
+        results = list(DDGS().text(query, max_results=5))
 
         if not results:
             return f"No results found for: {query}"

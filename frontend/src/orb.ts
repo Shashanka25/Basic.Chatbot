@@ -22,7 +22,7 @@ const VERTEX_SHADER = /* glsl */ `
   uniform float uAudioLevel;
   uniform float uState;        // 0=idle 1=listening 2=thinking 3=speaking
   uniform vec3  uColor;
-  uniform float uTransition;   // 0→1 blend progress
+  uniform float uScale;        // pixels per world unit at distance 1
 
   attribute float aOffset;     // per-particle phase offset
 
@@ -86,8 +86,9 @@ const VERTEX_SHADER = /* glsl */ `
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
 
     // ── Point size: bigger when audio is active ──────────────────────────
-    float ptSize = 2.2 + n * 2.8 + uAudioLevel * 10.0;
-    gl_PointSize  = ptSize * (280.0 / -mvPos.z);
+    // A size in world units, so the orb looks the same on every screen.
+    float ptSize = 0.012 + n * 0.018 + uAudioLevel * 0.03;
+    gl_PointSize  = ptSize * uScale / -mvPos.z;
     gl_Position   = projectionMatrix * mvPos;
 
     vAlpha = 0.35 + n * 0.65;
@@ -186,7 +187,7 @@ export class Orb {
       uAudioLevel: { value: 0 },
       uState:      { value: 0 },
       uColor:      { value: color.clone() },
-      uTransition: { value: 1 },
+      uScale:      { value: 600 },
     };
   }
 
@@ -235,7 +236,19 @@ export class Orb {
   private _buildGlow(): void {
     // Soft billboard plane behind the orb for ambient glow
     const geo = new THREE.PlaneGeometry(5, 5);
+    // Fades to nothing before the edge, or the plane shows up as a square.
+    const size = 128;
+    const fade = document.createElement("canvas");
+    fade.width = fade.height = size;
+    const ctx = fade.getContext("2d")!;
+    const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    gradient.addColorStop(0, "#fff");
+    gradient.addColorStop(1, "#000");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+
     this.glowMaterial = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(fade),
       color: 0x4414c8,
       transparent: true,
       opacity: 0.12,
@@ -251,11 +264,17 @@ export class Orb {
     const container = this.canvas.parentElement!;
     const w = container.clientWidth;
     const h = container.clientHeight;
-    this.canvas.width  = w;
-    this.canvas.height = h;
+    if (!w || !h) return;
     this.camera.aspect = w / h;
+    // Step back when the area is narrow, so the sides are not cut off.
+    this.camera.position.z = 3.6 / Math.min(1, this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+
+    const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const scale = (h * this.renderer.getPixelRatio()) / (2 * Math.tan(halfFov));
+    this.outerUniforms["uScale"].value = scale;
+    this.innerUniforms["uScale"].value = scale;
   }
 
   // ── Public API ────────────────────────────────────────────────────────────

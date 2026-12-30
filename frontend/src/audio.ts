@@ -12,7 +12,6 @@ export class AudioManager {
       this.analyser.fftSize = 256;
       this.analyser.smoothingTimeConstant = 0.8;
       this.frequencyData = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
-      this.analyser.connect(this.context.destination);
     }
     return this.context;
   }
@@ -48,7 +47,10 @@ export class AudioManager {
     const audioBuffer = await ctx.decodeAudioData(ab);
     const source = ctx.createBufferSource();
     source.buffer = audioBuffer;
+    // The analyser only measures. Wiring it to the speakers would also play the
+    // microphone back while the user talks.
     source.connect(this.analyser!);
+    source.connect(ctx.destination);
     source.start();
 
     return new Promise((resolve) => {

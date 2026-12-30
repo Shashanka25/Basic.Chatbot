@@ -78,11 +78,35 @@ def list_notes() -> str:
 
 
 def delete_note(title: str) -> str:
-    """Delete notes matching a title."""
+    """Delete the notes with this title, or those whose title contains it."""
+    title = title.strip()
+    if not title:
+        return "Tell me the title of the note to delete."
+
     with _get_conn() as conn:
-        cursor = conn.execute(
-            "DELETE FROM notes WHERE title LIKE ?", (f"%{title}%",)
-        )
-        deleted = cursor.rowcount
+        rows = conn.execute(
+            "SELECT id, title, content FROM notes WHERE lower(title) = lower(?)", (title,)
+        ).fetchall()
+        if not rows:
+            # instr, not LIKE, so that "%" or "_" in a title is just a character.
+            rows = conn.execute(
+                "SELECT id, title, content FROM notes WHERE instr(lower(title), lower(?)) > 0",
+                (title,),
+            ).fetchall()
+
+        for note_id, note_title, content in rows:
+            try:
+                # The search index keeps its own copy and has to be told.
+                conn.execute(
+                    "INSERT INTO notes_fts(notes_fts, rowid, title, content) VALUES ('delete', ?, ?, ?)",
+                    (note_id, note_title, content),
+                )
+            except sqlite3.Error:
+                pass  # search falls back to a plain match
+            conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
         conn.commit()
-    return f"Deleted {deleted} note(s) matching '{title}'"
+
+    if not rows:
+        return f"No note found with the title '{title}'"
+    names = ", ".join(f"'{row[1]}'" for row in rows)
+    return f"Deleted {len(rows)} note(s): {names}"

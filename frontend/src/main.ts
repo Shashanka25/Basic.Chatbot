@@ -31,13 +31,19 @@ ws.on("tool_use",  (tool, q)   => ui.showToolUse(tool, q));
 ws.on("error",     (msg)       => { ui.showError(msg); setState("idle"); });
 
 ws.on("audio", async (data, fmt) => {
-  await audio.ensureResumed();
-  setState("speaking");
-  await audio.playBase64(data, fmt);
-  setState("idle");
+  try {
+    await audio.ensureResumed();
+    setState("speaking");
+    await audio.playBase64(data, fmt);
+  } catch (e) {
+    console.error("[Audio] Playback failed:", e);
+  } finally {
+    setState("idle");
+  }
 });
 
 ws.on("tts_browser", (text) => {
+  if (!("speechSynthesis" in window)) { setState("idle"); return; }
   setState("speaking");
 
   const utter = new SpeechSynthesisUtterance(text);
@@ -49,15 +55,24 @@ ws.on("tts_browser", (text) => {
   if (british) utter.voice = british;
   utter.rate  = 0.95;
   utter.pitch = 1.0;
-  utter.onend = () => setState("idle");
+  utter.onend = utter.onerror = () => setState("idle");
+  speechSynthesis.cancel();
   speechSynthesis.speak(utter);
 });
 
 // ── Speech recognition events ─────────────────────────────────────────────────
-speech.onResult = (text) => {
+function ask(text: string) {
   ui.addMessage("user", text);
-  ws.send({ type: "message", text });
-  setState("thinking");
+  if (ws.send({ type: "message", text })) {
+    setState("thinking");
+  } else {
+    ui.showError("Not connected to the backend. Start it, then try again.");
+    setState("idle");
+  }
+}
+
+speech.onResult = (text) => {
+  ask(text);
   orb.setAudioLevel(0);
 };
 
@@ -106,9 +121,7 @@ function sendText() {
   const text = textInput.value.trim();
   if (!text) return;
   textInput.value = "";
-  ui.addMessage("user", text);
-  ws.send({ type: "message", text });
-  setState("thinking");
+  ask(text);
 }
 
 sendBtn.addEventListener("click", sendText);

@@ -372,6 +372,16 @@
         border: 1px solid var(--border);
         border-radius: 4px;
       }
+
+      /* ── Small screens: orb on top, conversation below ────────────────── */
+      @media (max-width: 760px) {
+        #app {
+          grid-template-columns: 100%;
+          grid-template-rows: 38% 62%;
+          height: 100dvh;
+        }
+        #orb-glow { width: 320px; height: 320px; }
+      }
     </style>
   </head>
   <body>

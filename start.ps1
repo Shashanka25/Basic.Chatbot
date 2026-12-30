@@ -17,7 +17,7 @@ if (-not (Test-Path $envFile)) {
     Write-Host "  [SETUP] No .env file found." -ForegroundColor Yellow
     Write-Host "  Copying .env.example → .env" -ForegroundColor Yellow
     Copy-Item (Join-Path $root ".env.example") $envFile
-    Write-Host "  ⚠  Open .env and set your CLAUDE_API_KEY, then re-run this script." -ForegroundColor Red
+    Write-Host "  ⚠  Open .env and set your GEMINI_API_KEY, then re-run this script." -ForegroundColor Red
     Write-Host ""
     Pause
     exit 1
@@ -29,7 +29,7 @@ $backendDir = Join-Path $root "backend"
 Start-Process powershell -ArgumentList @(
     "-NoExit",
     "-Command",
-    "Set-Location '$backendDir'; Write-Host 'JARVIS Backend' -ForegroundColor Cyan; python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+    "Set-Location '$backendDir'; Write-Host 'JARVIS Backend' -ForegroundColor Cyan; python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
 ) -WindowStyle Normal
 
 Start-Sleep -Seconds 2

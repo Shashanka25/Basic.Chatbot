@@ -7,7 +7,7 @@ A voice-first AI assistant inspired by the JARVIS architecture. Speak to Gemini,
 ```
 Browser Mic → Web Speech API → WebSocket → FastAPI (Python)
      ↕                                           ↓
-Three.js Orb                               Gemini 2.5 Flash
+Three.js Orb                               Gemini 3.8 Flash
      ↕                                           ↓
 Browser Speaker ← WebSocket ← ElevenLabs TTS / Browser TTS
 ```
@@ -17,7 +17,7 @@ Browser Speaker ← WebSocket ← ElevenLabs TTS / Browser TTS
 | Layer | Tech |
 |-------|------|
 | Backend | Python, FastAPI, SQLite FTS5 |
-| AI | Gemini 2.5 Flash |
+| AI | Gemini 3.8 Flash |
 | TTS | ElevenLabs (optional) / Browser SpeechSynthesis |
 | Frontend | Vite, TypeScript, Three.js |
 | Communication | WebSocket (JSON + base64 audio) |
@@ -26,8 +26,8 @@ Browser Speaker ← WebSocket ← ElevenLabs TTS / Browser TTS
 
 ### 1. Prerequisites
 
-- Python 3.9+
-- Node.js 18+
+- Python 3.10+
+- Node.js 20.19+
 
 ### 2. Clone & configure
 
@@ -93,7 +93,7 @@ Or manually in two terminals:
 **Terminal 1 — Backend:**
 ```bash
 cd backend
-../.venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 **Terminal 2 — Frontend:**
@@ -137,7 +137,7 @@ Then open http://localhost:5173
 jarvis/
 ├── backend/
 │   ├── main.py           # FastAPI WebSocket server
-│   ├── gemini_client.py  # Gemini 2.5 Flash + tool use
+│   ├── gemini_client.py  # Gemini 3.8 Flash + tool use
 │   ├── tts.py            # ElevenLabs / fallback TTS
 │   ├── memory.py         # SQLite conversation memory
 │   └── tools/

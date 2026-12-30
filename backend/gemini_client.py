@@ -78,7 +78,7 @@ class GeminiClient:
             raise ValueError("GEMINI_API_KEY environment variable is not set")
             
         self.client = genai.Client(api_key=api_key)
-        self.model = "gemini-2.5-flash"
+        self.model = os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
 
     async def get_response(self, user_text: str, history: list[dict]) -> AsyncGenerator[dict, None]:
         """Yield event dicts as the response is generated."""
@@ -94,6 +94,9 @@ class GeminiClient:
 
         messages = []
         for m in history:
+            # A conversation has to open with the user, and the API rejects empty turns.
+            if not m["content"] or (not messages and m["role"] != "user"):
+                continue
             if m["role"] == "user":
                 messages.append(types.Content(role="user", parts=[types.Part.from_text(text=m["content"])]))
             elif m["role"] == "assistant":
@@ -120,7 +123,7 @@ class GeminiClient:
                 tool_results = []
                 for function_call in response.function_calls:
                     tool_name = function_call.name
-                    args = function_call.args
+                    args = function_call.args or {}
                     
                     query_val = args.get("query") or args.get("location") or args.get("url") or args.get("title") or ""
                     
@@ -133,10 +136,11 @@ class GeminiClient:
                     result_output = self._execute_tool(tool_name, args)
                     
                     # Convert result to Gemini's expected format
-                    tool_results.append(types.Part.from_function_response(
+                    tool_results.append(types.Part(function_response=types.FunctionResponse(
+                        id=function_call.id,
                         name=tool_name,
                         response={"result": result_output}
-                    ))
+                    )))
                 
                 # Send the function responses back to gemini in the next turn
                 current_user_input = tool_results

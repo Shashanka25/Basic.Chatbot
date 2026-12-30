@@ -27,9 +27,9 @@ fi
 echo "  [1/2] Starting Python backend..."
 cd "$DIR/backend"
 if [ -d "../.venv" ]; then
-    ../.venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload &
+    ../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload &
 else
-    python3 -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload &
+    python3 -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload &
 fi
 BACKEND_PID=$!
 
